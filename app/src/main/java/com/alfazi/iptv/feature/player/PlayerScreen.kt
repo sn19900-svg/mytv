@@ -1,6 +1,11 @@
 package com.alfazi.iptv.feature.player
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +45,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.delay
 
 @Composable
 fun PlayerScreen(
@@ -51,6 +58,8 @@ fun PlayerScreen(
 
     var isBuffering by remember { mutableStateOf(true) }
     var playbackError by remember { mutableStateOf<String?>(null) }
+    var isControlsVisible by remember { mutableStateOf(true) }
+    var controlsTrigger by remember { mutableStateOf(0) }
 
     val exoPlayer = remember(streamUrl) {
         ExoPlayer.Builder(context).build().apply {
@@ -60,13 +69,26 @@ fun PlayerScreen(
         }
     }
 
+    fun showControlsTemporarily() {
+        isControlsVisible = true
+        controlsTrigger += 1
+    }
+
     fun retryPlayback() {
         playbackError = null
         isBuffering = true
+        showControlsTemporarily()
         exoPlayer.stop()
         exoPlayer.setMediaItem(MediaItem.fromUri(streamUrl))
         exoPlayer.playWhenReady = true
         exoPlayer.prepare()
+    }
+
+    LaunchedEffect(isControlsVisible, isBuffering, playbackError, controlsTrigger) {
+        if (isControlsVisible && !isBuffering && playbackError == null) {
+            delay(4000)
+            isControlsVisible = false
+        }
     }
 
     DisposableEffect(exoPlayer) {
@@ -80,6 +102,7 @@ fun PlayerScreen(
 
             override fun onPlayerError(error: PlaybackException) {
                 isBuffering = false
+                isControlsVisible = true
                 playbackError = error.localizedMessage ?: "تعذر تشغيل البث المباشر"
             }
         }
@@ -113,12 +136,31 @@ fun PlayerScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {
+                if (playbackError == null) {
+                    if (isControlsVisible) {
+                        isControlsVisible = false
+                    } else {
+                        showControlsTemporarily()
+                    }
+                }
+            }
     ) {
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     player = exoPlayer
                     useController = true
+                    setControllerVisibilityListener(
+                        PlayerView.ControllerVisibilityListener { visibility ->
+                            if (visibility == android.view.View.VISIBLE) {
+                                showControlsTemporarily()
+                            }
+                        }
+                    )
                 }
             },
             update = { view ->
@@ -129,36 +171,42 @@ fun PlayerScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .background(Color.Black.copy(alpha = 0.55f))
-                .padding(horizontal = 8.dp, vertical = 6.dp)
-                .align(Alignment.TopCenter),
-            verticalAlignment = Alignment.CenterVertically
+        AnimatedVisibility(
+            visible = isControlsVisible || playbackError != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter)
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "رجوع",
-                    tint = Color.White
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "رجوع",
+                        tint = Color.White
+                    )
+                }
+                Text(
+                    text = channelName.ifBlank { "بث مباشر" },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
-            }
-            Text(
-                text = channelName.ifBlank { "بث مباشر" },
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = ::retryPlayback) {
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = "إعادة تشغيل البث",
-                    tint = Color.White
-                )
+                IconButton(onClick = ::retryPlayback) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "إعادة تشغيل البث",
+                        tint = Color.White
+                    )
+                }
             }
         }
 
