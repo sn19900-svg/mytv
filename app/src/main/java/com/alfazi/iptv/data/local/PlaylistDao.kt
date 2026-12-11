@@ -17,6 +17,9 @@ interface PlaylistDao {
     @Query("SELECT * FROM channels WHERE playlistId = :playlistId ORDER BY id ASC")
     fun observeChannelsByPlaylist(playlistId: Long): Flow<List<ChannelEntity>>
 
+    @Query("UPDATE channels SET isFavorite = :isFavorite WHERE id = :channelId")
+    suspend fun updateFavorite(channelId: Long, isFavorite: Boolean)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPlaylist(playlist: PlaylistEntity): Long
 

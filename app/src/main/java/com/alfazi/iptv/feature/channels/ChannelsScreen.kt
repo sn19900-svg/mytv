@@ -16,12 +16,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -81,13 +84,47 @@ fun ChannelsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(
+                    selected = !uiState.showFavoritesOnly,
+                    onClick = { viewModel.setShowFavoritesOnly(false) },
+                    label = { Text(text = "الكل") }
+                )
+                FilterChip(
+                    selected = uiState.showFavoritesOnly,
+                    onClick = { viewModel.setShowFavoritesOnly(true) },
+                    label = { Text(text = "المفضلة (${uiState.favoritesCount})") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Favorite,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                )
+            }
+
             OutlinedTextField(
                 value = uiState.searchQuery,
                 onValueChange = viewModel::onSearchQueryChange,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text(text = "ابحث عن قناة أو تصنيف...") },
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                placeholder = {
+                    Text(
+                        text = if (uiState.showFavoritesOnly) {
+                            "ابحث في القنوات المفضلة..."
+                        } else {
+                            "ابحث عن قناة أو تصنيف..."
+                        }
+                    )
+                },
                 leadingIcon = {
                     Icon(imageVector = Icons.Default.Search, contentDescription = null)
                 },
@@ -104,7 +141,11 @@ fun ChannelsScreen(
                 uiState.channels.isEmpty() -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            text = "لا توجد قنوات مطابقة",
+                            text = if (uiState.showFavoritesOnly) {
+                                "لا توجد قنوات في المفضلة بعد"
+                            } else {
+                                "لا توجد قنوات مطابقة"
+                            },
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -120,7 +161,8 @@ fun ChannelsScreen(
                         items(uiState.channels, key = { it.id }) { channel ->
                             ChannelRowCard(
                                 channel = channel,
-                                onClick = { onChannelClick(channel.name, channel.streamUrl) }
+                                onClick = { onChannelClick(channel.name, channel.streamUrl) },
+                                onToggleFavorite = { viewModel.toggleFavorite(channel) }
                             )
                         }
                     }
@@ -133,7 +175,8 @@ fun ChannelsScreen(
 @Composable
 private fun ChannelRowCard(
     channel: Channel,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onToggleFavorite: () -> Unit
 ) {
     Card(
         modifier = Modifier
@@ -143,7 +186,7 @@ private fun ChannelRowCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -169,6 +212,25 @@ private fun ChannelRowCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+            IconButton(onClick = onToggleFavorite) {
+                Icon(
+                    imageVector = if (channel.isFavorite) {
+                        Icons.Default.Favorite
+                    } else {
+                        Icons.Default.FavoriteBorder
+                    },
+                    contentDescription = if (channel.isFavorite) {
+                        "إزالة من المفضلة"
+                    } else {
+                        "إضافة إلى المفضلة"
+                    },
+                    tint = if (channel.isFavorite) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
             }
             Icon(
                 imageVector = Icons.Default.PlayArrow,

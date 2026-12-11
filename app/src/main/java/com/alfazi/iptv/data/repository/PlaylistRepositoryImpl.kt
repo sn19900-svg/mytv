@@ -50,7 +50,8 @@ class PlaylistRepositoryImpl @Inject constructor(
                     name = parsed.name,
                     streamUrl = parsed.streamUrl,
                     groupTitle = parsed.groupTitle,
-                    logoUrl = parsed.logoUrl
+                    logoUrl = parsed.logoUrl,
+                    isFavorite = false
                 )
             }
 
@@ -67,12 +68,19 @@ class PlaylistRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun toggleFavorite(channelId: Long, isFavorite: Boolean): Result<Unit> {
+        return runCatching {
+            playlistDao.updateFavorite(channelId = channelId, isFavorite = isFavorite)
+        }
+    }
+
     private fun ChannelEntity.toDomain(): Channel = Channel(
         id = id,
         playlistId = playlistId,
         name = name,
         streamUrl = streamUrl,
         groupTitle = groupTitle,
-        logoUrl = logoUrl
+        logoUrl = logoUrl,
+        isFavorite = isFavorite
     )
 }

@@ -6,5 +6,6 @@ data class Channel(
     val name: String,
     val streamUrl: String,
     val groupTitle: String = "",
-    val logoUrl: String = ""
+    val logoUrl: String = "",
+    val isFavorite: Boolean = false
 )

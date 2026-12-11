@@ -9,4 +9,5 @@ interface PlaylistRepository {
     fun getChannelsByPlaylist(playlistId: Long): Flow<List<Channel>>
     suspend fun savePlaylist(name: String, url: String): Result<Long>
     suspend fun deletePlaylist(playlistId: Long): Result<Unit>
+    suspend fun toggleFavorite(channelId: Long, isFavorite: Boolean): Result<Unit>
 }
