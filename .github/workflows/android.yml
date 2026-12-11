@@ -1,0 +1,45 @@
+name: Build Telfazy Android APK
+
+on:
+  push:
+    branches: [ "**" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+          cache: "gradle"
+
+      - name: Inject secrets into local.properties
+        env:
+          EXTRA_LOCAL_PROPERTIES: ${{ secrets.EXTRA_LOCAL_PROPERTIES }}
+        run: |
+          touch local.properties
+          if [ -n "$EXTRA_LOCAL_PROPERTIES" ]; then
+            printf "%s\n" "$EXTRA_LOCAL_PROPERTIES" >> local.properties
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Assemble Debug APK
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: telfazy-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
